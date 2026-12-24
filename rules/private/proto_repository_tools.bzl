@@ -61,12 +61,14 @@ def _proto_repository_tools_impl(ctx):
     if "GOPROXY" in ctx.os.environ:
         env["GOPROXY"] = ctx.os.environ["GOPROXY"]
 
-    # Make sure the list of source is up to date.
-    # We don't want to run the script, then resolve each source file it returns.
-    # If many of the sources changed even slightly, Bazel would restart this
-    # rule each time. Compiling the script is relatively slow.
+    # Regenerate the list of sources, but only when developing rules_proto
+    # itself. In any other workspace this repository is a fetched dependency:
+    # the list it shipped with is final, and writing into another repository
+    # fails where that directory is read-only (a shared repo contents cache,
+    # or --experimental_remote_repo_contents_cache).
     # Don't try this on Windows: bazel does not set up symbolic links.
-    if "windows" not in ctx.os.name:
+    is_root_module = Label("@build_stack_rules_proto//:MODULE.bazel").workspace_name == ""
+    if is_root_module and "windows" not in ctx.os.name:
         result = env_execute(
             ctx,
             [
@@ -74,11 +76,6 @@ def _proto_repository_tools_impl(ctx):
                 "run",
                 ctx.path(ctx.attr._list_repository_tools_srcs),
                 "-dir=src/github.com/stackb/rules_proto/v4",
-                # Run it under 'check' to assert file is up-to-date
-                # "-check=rules/private/proto_repository_tools_srcs.bzl",
-                # Run it under 'skip' to not check (only for internal testing)
-                # "-skip=rules/private/proto_repository_tools_srcs.bzl",
-                # Run it under 'generate' to recreate the list
                 "-generate=rules/private/proto_repository_tools_srcs.bzl",
             ],
             environment = env,
