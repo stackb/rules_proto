@@ -17,14 +17,14 @@ jobs:
     runs-on: self-hosted
     steps:
       - uses: actions/checkout@v4
-      - uses: bazel-contrib/setup-bazel@0.15.0
-        with:
-          # Avoid downloading Bazel every time.
-          bazelisk-cache: true
-          # Store build cache per workflow.
-          disk-cache: true
-          # Share repository cache between workflows.
-          repository-cache: true
+      # No setup-bazel: the self-hosted runner has bazelisk and keeps the
+      # caches that ci.bazelrc names. The action also appends to ~/.bazelrc,
+      # which is read-only on the runner.
+      - name: check the proto_repository_tools source list
+        # Consumers no longer regenerate or check this list at fetch time.
+        run: >-
+          go run rules/private/list_repository_tools_srcs.go
+          -check=rules/private/proto_repository_tools_srcs.bzl
       - name: bazel build
         run: >-
           bazelisk
